@@ -16,6 +16,7 @@ param(
   [string]$Publisher = "CN=Deadserpent Studios",
   [string]$PublisherDisplay = "Deadserpent Studios",
   [string]$Godot = "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe",
+  [string]$Rcedit = "$env:USERPROFILE\tools\rcedit\rcedit-x64.exe",
   [switch]$TestSign
 )
 $ErrorActionPreference = "Stop"
@@ -32,7 +33,32 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null
 
 # 1. export (release template, PCK embedded in the exe)
-& $Godot --headless --path $root --export-release "Windows Desktop" "$stage\BLR Airport Ops.exe"
+# Godot's own icon step drops the GODOT_ICON entry the game window uses, which leaves a generic taskbar icon.
+# So the icon and version details are written into a copy of the Windows template first (rcedit keeps GODOT_ICON),
+# and the game is exported from that patched template.
+if (-not (Test-Path $Rcedit)) { throw "rcedit not found at $Rcedit (needed for the taskbar icon)" }
+$tplSrc = Get-ChildItem "$env:APPDATA\Godot\export_templates\*\windows_release_x86_64.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+if (-not $tplSrc) { throw "Godot Windows export template not installed" }
+$tplDir = Join-Path $out "template"
+New-Item -ItemType Directory $tplDir | Out-Null
+$tpl = Join-Path $tplDir "windows_release_x86_64.exe"
+Copy-Item $tplSrc.FullName $tpl
+$copy = "$([char]0xA9) 2026 Deadserpent Studios. All rights reserved."
+& $Rcedit $tpl --set-icon "$root\icon.ico" --set-file-version "$ver" --set-product-version "$ver" `
+  --set-version-string CompanyName "Deadserpent Studios" --set-version-string ProductName "BLR Airport Ops" `
+  --set-version-string FileDescription "Airport Management Strategy Simulation Game" --set-version-string LegalCopyright $copy `
+  --set-version-string OriginalFilename "BLR Airport Ops.exe" --set-version-string InternalName "BLR Airport Ops"
+if ($LASTEXITCODE -ne 0) { throw "rcedit failed" }
+$presetPath = Join-Path $root "export_presets.cfg"
+$presetBackup = [IO.File]::ReadAllText($presetPath, [Text.Encoding]::UTF8)
+try {
+  $patched = $presetBackup -replace 'custom_template/release=".*"', ('custom_template/release="' + ($tpl.Replace('\', '/')) + '"')
+  $patched = $patched -replace 'application/modify_resources=true', 'application/modify_resources=false'
+  [IO.File]::WriteAllText($presetPath, $patched, (New-Object Text.UTF8Encoding $false))
+  & $Godot --headless --path $root --export-release "Windows Desktop" "$stage\BLR Airport Ops.exe"
+} finally {
+  [IO.File]::WriteAllText($presetPath, $presetBackup, (New-Object Text.UTF8Encoding $false))
+}
 if (-not (Test-Path "$stage\BLR Airport Ops.exe")) { throw "Export failed" }
 $exeHash = (Get-FileHash "$stage\BLR Airport Ops.exe" -Algorithm SHA256).Hash
 
