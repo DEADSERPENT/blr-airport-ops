@@ -221,7 +221,16 @@ func save() -> void:
 
 
 func _new_id() -> String:
-	return "p%d%03d" % [int(Time.get_unix_time_from_system()), randi() % 1000]
+	# never reuse an id: two players must never share one record
+	var id := ""
+	var taken := true
+	while taken:
+		id = "p%d%04d" % [int(Time.get_unix_time_from_system()), randi() % 10000]
+		taken = false
+		for pr in store.profiles:
+			if pr.id == id:
+				taken = true
+	return id
 
 
 func has_profile() -> bool:

@@ -775,6 +775,50 @@ func _economy_test() -> void:
 	Game.load_store()
 	if int(Game.data.credits) != 123:
 		fails.append("credits changed across save/load: %d" % int(Game.data.credits))
+	# 8. several players: credits, upgrades and cosmetics belong to one player only
+	Game.wipe_dev_store()
+	var a := Game.create_profile("Aarav", 0)
+	var b := Game.create_profile("Meera", 1)
+	var c3 := Game.create_profile("Kiran", 2)
+	if a == "" or b == "" or c3 == "" or a == b or b == c3 or a == c3:
+		fails.append("profiles not created with unique ids")
+	var ids := [a, b, c3]
+	var want := [0, 0, 0]
+	Game.switch_profile(a)
+	Game.data.credits = 500
+	Game.buy("bus")
+	Game.buy("bus")
+	want[0] = 500 - 60 - 90
+	Game.switch_profile(b)
+	if int(Game.data.credits) != Game.WELCOME_CREDITS or Game.level("bus") != 0:
+		fails.append("a new player inherited another player's credits or upgrades")
+	Game.data.credits = 300
+	Game.buy("fuel")
+	want[1] = 300 - 70
+	Game.switch_profile(c3)
+	want[2] = Game.WELCOME_CREDITS
+	for i in 3:
+		Game.switch_profile(ids[i])
+		if int(Game.data.credits) != want[i]:
+			fails.append("player %d has %d credits, expected %d" % [i, int(Game.data.credits), want[i]])
+	Game.switch_profile(a)
+	if Game.level("bus") != 2 or Game.level("fuel") != 0:
+		fails.append("upgrades leaked between players")
+	# resetting or deleting one player leaves the others alone
+	Game.reset_profile(b)
+	Game.switch_profile(a)
+	if int(Game.data.credits) != want[0] or Game.level("bus") != 2:
+		fails.append("resetting another player changed this player")
+	Game.delete_profile(c3)
+	Game.switch_profile(a)
+	if int(Game.data.credits) != want[0]:
+		fails.append("deleting a player changed another player")
+	# everything survives a save and reload
+	Game.save()
+	Game.load_store()
+	Game.switch_profile(a)
+	if int(Game.data.credits) != want[0] or Game.level("bus") != 2 or Game.profiles().size() != 2:
+		fails.append("multi-player data changed across save/load")
 	print("ECONOMYTEST %s %s" % ["PASS" if fails.is_empty() else "FAIL", ", ".join(fails)])
 	Game.wipe_dev_store()
 	get_tree().quit()
