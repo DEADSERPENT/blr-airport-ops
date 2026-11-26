@@ -421,7 +421,7 @@ func record_result(scores: Dictionary, m: Dictionary, passed: bool, duration_min
 			bd.total = int(bd.total) + Challenges.WEEKLY_REWARD
 			bd.lines.append(["Weekly: %s" % w.name, "+%d" % Challenges.WEEKLY_REWARD])
 	var rank_before: int = rank_info().idx
-	data.credits = int(data.credits) + int(bd.total)
+	data.credits = clampi(int(data.credits) + int(bd.total), 0, MAX_CREDITS)
 	var xp_gain := int(round(float(scores.overall)))
 	if m.get("kind", "free") == "story":
 		var ch: Dictionary = m.chapter
@@ -508,7 +508,7 @@ func buy_cosmetic(id: String) -> bool:
 	var c := cosmetic(id)
 	if c.is_empty() or cosmetic_owned(id) or not c.has("cost") or int(data.credits) < int(c.cost):
 		return false
-	data.credits = int(data.credits) - int(c.cost)
+	data.credits = maxi(0, int(data.credits) - int(c.cost))
 	_cos().owned.append(id)
 	save()
 	return true
@@ -625,7 +625,7 @@ func buy(id: String) -> bool:
 	var c := next_cost(id)
 	if c < 0 or c > int(data.credits):
 		return false
-	data.credits = int(data.credits) - c
+	data.credits = maxi(0, int(data.credits) - c)
 	data.upgrades[id] = level(id) + 1
 	if upgrade_levels() >= 5:
 		_unlock("investor", [])

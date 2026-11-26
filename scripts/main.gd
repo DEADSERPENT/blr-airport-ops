@@ -710,6 +710,76 @@ func _sig_test() -> void:
 	get_tree().quit()
 
 
+## Credits and upgrades: spending can never overdraw, go negative, exceed a maximum level, or be done twice; payouts are never negative.
+func _economy_test() -> void:
+	var fails: Array = []
+	Game.wipe_dev_store()
+	Game.create_profile("EconTest", 0)
+	var start: int = int(Game.data.credits)
+	if start != Game.WELCOME_CREDITS:
+		fails.append("welcome credits %d" % start)
+	# 1. cannot buy what you cannot afford; nothing changes on a refused purchase
+	Game.data.credits = 10
+	var before := JSON.stringify(Game.data.upgrades)
+	var refused := not Game.buy("bus") and int(Game.data.credits) == 10 and JSON.stringify(Game.data.upgrades) == before
+	if not refused:
+		fails.append("unaffordable purchase was not refused cleanly")
+	# 2. exact-price purchase leaves exactly zero, never negative
+	var price: int = Game.next_cost("bus")
+	Game.data.credits = price
+	if not Game.buy("bus") or int(Game.data.credits) != 0 or Game.level("bus") != 1:
+		fails.append("exact-price purchase")
+	# 3. every upgrade stops at its maximum level and refuses further purchases
+	for u in Game.UPGRADES:
+		Game.data.credits = Game.MAX_CREDITS
+		for i in 20:
+			Game.buy(u.id)
+		if Game.level(u.id) != int(u.max):
+			fails.append("%s level %d, max %d" % [u.id, Game.level(u.id), int(u.max)])
+		if Game.buy(u.id):
+			fails.append("%s bought past max" % u.id)
+	# 4. unknown ids are rejected
+	Game.data.credits = Game.MAX_CREDITS
+	if Game.buy("not_an_upgrade") or Game.buy(""):
+		fails.append("unknown upgrade id accepted")
+	# 5. cosmetics: no double purchase, no overdraw
+	var cos_id := ""
+	for c in Game.COSMETICS:
+		if c.has("cost"):
+			cos_id = String(c.id)
+			break
+	if cos_id != "":
+		Game.data.credits = 0
+		if Game.buy_cosmetic(cos_id):
+			fails.append("cosmetic bought with 0 credits")
+		Game.data.credits = Game.MAX_CREDITS
+		var c1 := Game.buy_cosmetic(cos_id)
+		var after_first: int = int(Game.data.credits)
+		var c2 := Game.buy_cosmetic(cos_id)
+		if not c1 or c2 or int(Game.data.credits) != after_first:
+			fails.append("cosmetic double purchase")
+	# 6. payouts are never negative or absurd, even for garbage scores, and total credits stay capped
+	var bad := {"overall": -500.0, "revenue": -1.0e9, "safety": 0.0, "otp": 0.0, "satisfaction": 0.0, "goarounds": 0, "grade": "F", "arr": 0, "dep": 0}
+	var ch0: Dictionary = Shifts.story()[0]
+	var bd := Game.reward_breakdown(bad, {"kind": "story", "chapter": ch0}, false)
+	if int(bd.total) < 0:
+		fails.append("negative payout %d" % int(bd.total))
+	var huge := {"overall": 1.0e12, "revenue": 1.0e12, "safety": 100.0, "otp": 100.0, "satisfaction": 100.0, "goarounds": 0, "grade": "S", "arr": 40, "dep": 40}
+	Game.data.credits = Game.MAX_CREDITS - 5
+	Game.record_result(huge, {"kind": "story", "chapter": ch0, "title": "t"}, true, 30)
+	if int(Game.data.credits) > Game.MAX_CREDITS or int(Game.data.credits) < 0:
+		fails.append("credits out of range %d" % int(Game.data.credits))
+	# 7. a reload keeps exactly what was saved
+	Game.data.credits = 123
+	Game.save()
+	Game.load_store()
+	if int(Game.data.credits) != 123:
+		fails.append("credits changed across save/load: %d" % int(Game.data.credits))
+	print("ECONOMYTEST %s %s" % ["PASS" if fails.is_empty() else "FAIL", ", ".join(fails)])
+	Game.wipe_dev_store()
+	get_tree().quit()
+
+
 func _boot() -> void:
 	# debug / test launches use a separate dev store, so they never touch real saves
 	if not _args.is_empty():
@@ -760,6 +830,8 @@ func _boot() -> void:
 		_profile_test()
 	elif "--sigtest" in _args:
 		_sig_test.call_deferred()
+	elif "--economytest" in _args:
+		_economy_test.call_deferred()
 	elif "--keytest-fresh" in _args:
 		_key_test_fresh.call_deferred()
 		_start_attract()
