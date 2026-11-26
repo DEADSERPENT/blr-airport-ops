@@ -6,7 +6,8 @@
 
  The three identity values are in Partner Center > your app > Product management > Product identity.
  Output goes to store\out\:
-   BLR-Airport-Ops-<version>-win64.zip   direct-download build (no install)
+   BLR-Airport-Ops-<version>-Setup.exe  installer (choose folder, Installed apps entry, uninstaller)
+   BLR-Airport-Ops-<version>-win64.zip   portable build (no install)
    BLR-Airport-Ops-<version>.msix        Store package (upload this; Microsoft signs it on publish)
  Add -TestSign to also sign the .msix with a throw-away local certificate so you can install it on this PC.
 #>
@@ -43,6 +44,13 @@ Copy-Item "$root\store\HOW_TO_PLAY.txt" $zipDir
 $zip = Join-Path $out "BLR-Airport-Ops-v$($ver.TrimEnd('0').TrimEnd('.'))-win64.zip"
 Compress-Archive -Path "$zipDir\*" -DestinationPath $zip
 Remove-Item $zipDir -Recurse -Force
+
+# 2b. installer (player picks the install folder; adds the game to Installed apps / Control Panel)
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($iscc) {
+  & $iscc "/DAppVersion=$($ver.Substring(0, $ver.LastIndexOf('.')))" "/DSourceExe=$stage\BLR Airport Ops.exe" "/DRepoRoot=$root" "/DOutDir=$out" "$root\store\installer.iss"
+  if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+} else { Write-Warning "Inno Setup 6 not found - installer skipped." }
 
 # 3. MSIX
 Copy-Item "$root\store\Assets" "$stage\Assets" -Recurse
