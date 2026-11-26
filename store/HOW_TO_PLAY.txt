@@ -1,0 +1,15 @@
+BLR AIRPORT OPS  -  Deadserpent Studios  -  v1.1 (Windows 64-bit)
+
+Run "BLR Airport Ops.exe". No install needed. This is a fresh game: it starts with no profiles and never
+reads older saves. Your players and progress are saved automatically in
+%APPDATA%\Deadserpent Studios\BLR Airport Ops (saves are signed; hand-edited saves are rejected).
+
+FIRST TIME   Type a name -> create profile -> short welcome scene -> How To Play guide -> menu.
+PLAYER       Click the player badge at the top right of the menu (or press P):
+               - NEW PROFILE (N)   - RESET (R, press twice)   - DELETE (Del, press twice)
+CONTROLS     Mouse, keyboard and controller all work everywhere.
+  Click an aircraft (map or strip), then a runway or a free stand.
+  TAB next flight | Q / E runway | ENTER Auto-Dispatch | F expedite | SPACE pause | 1 2 3 speed | ESC menu
+
+Network: free play fetches live Bengaluru weather from open-meteo.com (only the airport's coordinates are sent).
+If you are offline, a seasonal estimate is used.

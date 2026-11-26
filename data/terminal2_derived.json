@@ -1,0 +1,6 @@
+{
+  "note": "OpenStreetMap maps the Terminal 2 gates (C1-C6, D1-D13) and stands but not the terminal building. This footprint is derived from the gate line: an L-shaped concourse 100 m deep, landside of the gates (gates run along lat 13.20028 for C and along lon 77.71954 for D).",
+  "name": "Terminal 2",
+  "ring": [[13.20020, 77.71600], [13.20020, 77.71945], [13.19660, 77.71945], [13.19660, 77.71840], [13.19930, 77.71840], [13.19930, 77.71600]],
+  "label": [13.19975, 77.71760]
+}

@@ -1,0 +1,12 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# build output and packages
+build/
+release/
+store/out/
+*.msix
+*.msixupload
+*.pfx
+*.cer
